@@ -1,0 +1,148 @@
+name: Deploy TerraVox to GitHub Pages
+
+# Builds the Vite app and publishes dist/ to GitHub Pages.
+# Live URL: https://plabon.app/news-portal-TERRAVOX/
+# (custom domain plabon.app + repository subpath /news-portal-TERRAVOX/)
+#
+# Why the patch step exists: the AI Studio source assumes it is served
+# from the domain root (image URLs like /src/assets/images/... and
+# routes like /category/World). On Pages it is served from the
+# /news-portal-TERRAVOX/ subpath, so this workflow rewrites those
+# paths at build time only. No source files in the repo are changed,
+# which keeps this a one-file fix and survives AI Studio re-syncs of
+# the source. If AI Studio changes the exact code being patched, the
+# patch step fails loudly instead of silently deploying a blank page.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never cancel a Pages deployment halfway through publishing;
+# queue the newer run instead.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          # No npm cache: this repo has bun.lock and no package-lock.json,
+          # so setup-node's npm cache would fail looking for a lockfile.
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        # bun.lock is the repo's lockfile; install exactly what it pins.
+        run: bun install --frozen-lockfile
+
+      - name: Patch root-relative paths for the Pages subpath
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import sys
+
+          BASE = "/news-portal-TERRAVOX"
+
+          # 1) Image URLs: '/src/assets/...' -> '/news-portal-TERRAVOX/src/assets/...'
+          #    vite.config.ts already copies src/assets into dist/src/assets,
+          #    so the files exist under the subpath once the URLs point there.
+          image_replacements = 0
+          for path in pathlib.Path("src").rglob("*"):
+              if path.suffix not in {".ts", ".tsx"}:
+                  continue
+              text = path.read_text(encoding="utf-8")
+              original = text
+              for quote in ("'", '"', "`"):
+                  text = text.replace(
+                      f"{quote}/src/assets/",
+                      f"{quote}{BASE}/src/assets/",
+                  )
+              if text != original:
+                  image_replacements += original.count("/src/assets/")
+                  path.write_text(text, encoding="utf-8")
+          print(f"Patched {image_replacements} image path(s)")
+
+          remaining = [
+              str(p)
+              for p in pathlib.Path("src").rglob("*")
+              if p.suffix in {".ts", ".tsx"}
+              and "'/src/assets/" in p.read_text(encoding="utf-8")
+          ]
+          if remaining:
+              sys.exit(f"Unpatched root-relative image paths remain in: {remaining}")
+
+          # 2) SPA routing: strip the base when reading the URL, and
+          #    prepend it when pushing a new URL, so routes work under
+          #    /news-portal-TERRAVOX/ instead of escaping to the domain root.
+          app = pathlib.Path("src/App.tsx")
+          text = app.read_text(encoding="utf-8")
+
+          old_parse = """function parseRouteFromPath(pathname: string): RouteView {
+            const clean = pathname.replace(/\\/+$/, '') || '/';"""
+          new_parse = """function parseRouteFromPath(pathname: string): RouteView {
+            const base = import.meta.env.BASE_URL.replace(/\\/+$/, '');
+            const withoutBase =
+              base && (pathname === base || pathname.startsWith(`${base}/`))
+                ? pathname.slice(base.length) || '/'
+                : pathname;
+            const clean = withoutBase.replace(/\\/+$/, '') || '/';"""
+          if text.count(old_parse) != 1:
+              sys.exit("parseRouteFromPath patch target not found exactly once in src/App.tsx")
+          text = text.replace(old_parse, new_parse)
+
+          old_nav = """  const navigate = useCallback((nextRoute: RouteView, path: string) => {
+              if (typeof window !== 'undefined' && window.location.pathname !== path) {
+                window.history.pushState({}, '', path);
+              }"""
+          new_nav = """  const navigate = useCallback((nextRoute: RouteView, path: string) => {
+              const base = import.meta.env.BASE_URL.replace(/\\/+$/, '');
+              const fullPath = `${base}${path}`;
+              if (typeof window !== 'undefined' && window.location.pathname !== fullPath) {
+                window.history.pushState({}, '', fullPath);
+              }"""
+          if text.count(old_nav) != 1:
+              sys.exit("navigate patch target not found exactly once in src/App.tsx")
+          text = text.replace(old_nav, new_nav)
+
+          app.write_text(text, encoding="utf-8")
+          print("Patched SPA routing in src/App.tsx")
+          PY
+
+      - name: Build
+        run: bun run build -- --base=/news-portal-TERRAVOX/
+
+      - name: Add SPA fallback for deep links
+        # GitHub Pages serves 404.html for unknown paths; making it a copy
+        # of index.html lets /news-portal-TERRAVOX/category/World etc. load
+        # the app, which then routes based on the URL.
+        run: cp dist/index.html dist/404.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
