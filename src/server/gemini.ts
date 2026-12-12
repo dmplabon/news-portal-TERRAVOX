@@ -1,4 +1,5 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { fetchRssHeadlines } from './rss.ts';
 
 export type AiToolMode = 'summarize' | 'eli5' | 'translate_bn' | 'deep_analysis';
 
@@ -31,6 +32,7 @@ export interface GroundedHeadline {
   region: string;
   sourceTitle?: string;
   sourceUrl?: string;
+  publishedAt?: string;
 }
 
 function createGeminiClient(): GoogleGenAI | null {
@@ -218,20 +220,38 @@ export async function runArticleAiTool(req: ArticleAiRequest): Promise<ArticleAi
   }
 }
 
-export async function fetchGroundedHeadlines(category = 'World'): Promise<{
-  source: 'gemini-search' | 'archive';
+type LiveNewsResult = {
+  source: 'gemini-search' | 'rss' | 'archive';
   headlines: GroundedHeadline[];
   sources: Array<{ title: string; uri: string }>;
   notice?: string;
-}> {
+};
+
+// Free RSS wire: real live headlines with no API key. Used whenever Gemini
+// is not configured or unavailable; archive only if every feed fails too.
+async function rssResult(category: string): Promise<LiveNewsResult> {
+  const headlines = await fetchRssHeadlines(category);
+  if (headlines.length > 0) {
+    const publishers = [...new Set(headlines.map((h) => h.sourceTitle))];
+    return {
+      source: 'rss',
+      headlines,
+      sources: headlines.map((h) => ({ title: h.sourceTitle, uri: h.sourceUrl })),
+      notice: `Live headlines via RSS from ${publishers.join(', ')}.`,
+    };
+  }
+  return {
+    source: 'archive',
+    headlines: [],
+    sources: [],
+    notice: 'Live wire unavailable right now — showing curated editorial desk archive.',
+  };
+}
+
+export async function fetchGroundedHeadlines(category = 'World'): Promise<LiveNewsResult> {
   const ai = createGeminiClient();
   if (!ai) {
-    return {
-      source: 'archive',
-      headlines: [],
-      sources: [],
-      notice: 'Showing curated editorial desk archive (connect GEMINI_API_KEY for live Google Search grounding).',
-    };
+    return rssResult(category);
   }
 
   try {
@@ -266,8 +286,11 @@ export async function fetchGroundedHeadlines(category = 'World'): Promise<{
       }))
       .slice(0, 6);
 
+    if (parsed.length === 0) {
+      return rssResult(category);
+    }
     return {
-      source: parsed.length > 0 ? 'gemini-search' : 'archive',
+      source: 'gemini-search',
       headlines: parsed.map((h, idx) => ({
         ...h,
         sourceTitle: sources[idx]?.title,
@@ -275,13 +298,7 @@ export async function fetchGroundedHeadlines(category = 'World'): Promise<{
       })),
       sources,
     };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Search grounding unavailable';
-    return {
-      source: 'archive',
-      headlines: [],
-      sources: [],
-      notice: `Live grounding fallback (${msg.slice(0, 80)}).`,
-    };
+  } catch {
+    return rssResult(category);
   }
 }
