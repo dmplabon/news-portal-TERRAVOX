@@ -82,7 +82,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const handleRefreshLiveWire = async (silent = false) => {
     setLoadingLive(true);
     try {
-      const res = await fetch('/api/news/live?category=World');
+      const res = await fetch('/api/news/live?category=World&limit=18');
       const data = await res.json();
       if (Array.isArray(data.headlines) && data.headlines.length > 0) {
         setLiveHeadlines(data.headlines);
@@ -108,6 +108,12 @@ export const HomePage: React.FC<HomePageProps> = ({
   const liveLead = liveHeadlines.find((h) => h.imageUrl && h.sourceUrl);
   const liveSecondary = liveLead
     ? liveHeadlines.filter((h) => h !== liveLead).slice(0, 4)
+    : [];
+  const liveTop = liveLead
+    ? liveHeadlines
+        .filter((h) => h !== liveLead && !liveSecondary.includes(h) && h.sourceUrl)
+        .sort((a, b) => Number(Boolean(b.imageUrl)) - Number(Boolean(a.imageUrl)))
+        .slice(0, 5)
     : [];
 
   useEffect(() => {
@@ -379,7 +385,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             )}
             {liveHeadlines.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
-                {liveHeadlines.map((item, idx) => (
+                {liveHeadlines.slice(0, 8).map((item, idx) => (
                   <div
                     key={idx}
                     className="p-3.5 rounded border border-[#0B1220]/10 dark:border-[#F7F5F0]/10"
@@ -411,6 +417,71 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         )}
 
+        {liveTop.length >= 4 ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
+            <article className="lg:col-span-6 group rounded-lg border border-[#0B1220]/10 dark:border-[#F7F5F0]/10 bg-[#FFFFFF] dark:bg-[#111A2E] overflow-hidden flex flex-col">
+              {liveTop[0].imageUrl && (
+                <a href={liveTop[0].sourceUrl} target="_blank" rel="noreferrer" className="block">
+                  <img src={liveTop[0].imageUrl} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover" />
+                </a>
+              )}
+              <div className="p-6 flex-1 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-[#94A3B8] mb-2">
+                    <span className="font-semibold text-[#FF4B2B]">Live · {liveTop[0].category}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{liveTop[0].sourceTitle}</span>
+                  </div>
+                  <a href={liveTop[0].sourceUrl} target="_blank" rel="noreferrer">
+                    <h3 className="font-editorial text-2xl font-semibold text-[#0B1220] dark:text-[#F7F5F0] group-hover:text-[#FF4B2B] transition-colors">
+                      {liveTop[0].title}
+                    </h3>
+                  </a>
+                  <p className="text-sm text-[#475569] dark:text-[#94A3B8] mt-2.5 leading-relaxed line-clamp-3">
+                    {liveTop[0].summary}
+                  </p>
+                </div>
+                <div className="mt-5 pt-4 border-t border-[#0B1220]/10 dark:border-[#F7F5F0]/10 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                  Source: {liveTop[0].sourceTitle}
+                  {liveTop[0].publishedAt
+                    ? ` · ${new Date(liveTop[0].publishedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
+                    : ''}
+                </div>
+              </div>
+            </article>
+            <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+              {liveTop.slice(1, 5).map((item, idx) => (
+                <article
+                  key={idx}
+                  className="group rounded-lg border border-[#0B1220]/10 dark:border-[#F7F5F0]/10 bg-[#FFFFFF] dark:bg-[#111A2E] overflow-hidden flex flex-col justify-between"
+                >
+                  <div>
+                    {item.imageUrl && (
+                      <a href={item.sourceUrl} target="_blank" rel="noreferrer" className="block">
+                        <img src={item.imageUrl} alt="" loading="lazy" className="w-full aspect-[16/10] object-cover" />
+                      </a>
+                    )}
+                    <div className="p-4">
+                      <div className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] mb-1.5">
+                        <span className="text-[#FF4B2B] font-semibold">Live · {item.category}</span> · {item.sourceTitle}
+                      </div>
+                      <a href={item.sourceUrl} target="_blank" rel="noreferrer">
+                        <h3 className="font-editorial text-lg font-semibold text-[#0B1220] dark:text-[#F7F5F0] group-hover:text-[#FF4B2B] transition-colors line-clamp-3">
+                          {item.title}
+                        </h3>
+                      </a>
+                    </div>
+                  </div>
+                  <div className="px-4 pb-4 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                    {item.publishedAt
+                      ? new Date(item.publishedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+                      : item.sourceTitle}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
           {/* Large Feature Left */}
           {topStories[0] && (
@@ -496,6 +567,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             ))}
           </div>
         </div>
+        )}
 
         {/* Native Editorial Partner Slot */}
         <aside
