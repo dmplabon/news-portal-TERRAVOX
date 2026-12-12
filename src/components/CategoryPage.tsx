@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Bookmark, Check, Plus } from 'lucide-react';
 import type {
   Article,
@@ -12,6 +12,14 @@ import type {
 import { REGION_LIST, TRANSLATIONS } from '../data/i18n';
 import { filterAndSortArticles, formatViewCount } from '../utils/newsLogic';
 import { EditorialMedia } from './EditorialMedia';
+
+interface LiveHeadlineItem {
+  title: string;
+  summary: string;
+  sourceTitle?: string;
+  sourceUrl?: string;
+  publishedAt?: string;
+}
 
 interface CategoryPageProps {
   articles: Article[];
@@ -43,6 +51,28 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
   const [typeFilter, setTypeFilter] = useState<ContentType | 'All'>('All');
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('latest');
+  const [liveHeadlines, setLiveHeadlines] = useState<LiveHeadlineItem[]>([]);
+  const [liveNotice, setLiveNotice] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const category = initialCategory !== 'All' ? initialCategory : 'World';
+    fetch(`/api/news/live?category=${encodeURIComponent(category)}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (Array.isArray(data.headlines) && data.headlines.length > 0) {
+          setLiveHeadlines(data.headlines);
+          setLiveNotice(data.notice || '');
+        }
+      })
+      .catch(() => {
+        // Static hosting has no /api; the archive below still renders.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialCategory]);
 
   const sectionLabel =
     initialCategory !== 'All'
@@ -101,6 +131,53 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
           <span>{isFollowing ? `Following ${topicKey}` : `Follow ${topicKey}`}</span>
         </button>
       </div>
+
+      {liveHeadlines.length > 0 && (
+        <section
+          aria-label="Live headlines"
+          className="mb-8 rounded-lg border border-[#14B8A6]/35 bg-[#FFFFFF] dark:bg-[#111A2E] p-5"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#14B8A6]">
+              Live Headlines
+            </h2>
+            {liveNotice && (
+              <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">{liveNotice}</span>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {liveHeadlines.map((item, idx) => (
+              <div
+                key={idx}
+                className="p-3.5 rounded border border-[#0B1220]/10 dark:border-[#F7F5F0]/10"
+              >
+                {item.publishedAt && (
+                  <div className="text-[11px] text-[#FF4B2B] font-semibold mb-1">
+                    {new Date(item.publishedAt).toLocaleString([], {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </div>
+                )}
+                <h3 className="font-editorial text-sm font-semibold text-[#0B1220] dark:text-[#F7F5F0]">
+                  {item.title}
+                </h3>
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1">{item.summary}</p>
+                {item.sourceUrl && (
+                  <a
+                    href={item.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block mt-1.5 text-[11px] text-[#14B8A6] underline"
+                  >
+                    Source: {item.sourceTitle || item.sourceUrl}
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Filters Toolbar */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-8 p-4 rounded-lg border border-[#0B1220]/10 dark:border-[#F7F5F0]/10 bg-[#FFFFFF] dark:bg-[#111A2E]">

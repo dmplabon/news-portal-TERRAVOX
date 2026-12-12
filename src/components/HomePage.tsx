@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
@@ -39,6 +39,7 @@ interface LiveHeadlineItem {
   region: string;
   sourceTitle?: string;
   sourceUrl?: string;
+  publishedAt?: string;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -77,26 +78,34 @@ export const HomePage: React.FC<HomePageProps> = ({
   const getStandfirst = (a: Article) =>
     language === 'bn' && a.standfirstBn ? a.standfirstBn : a.standfirst;
 
-  const handleRefreshLiveWire = async () => {
+  const handleRefreshLiveWire = async (silent = false) => {
     setLoadingLive(true);
     try {
       const res = await fetch('/api/news/live?category=World');
       const data = await res.json();
       if (Array.isArray(data.headlines) && data.headlines.length > 0) {
         setLiveHeadlines(data.headlines);
-        setLiveNotice('');
+        setLiveNotice(data.notice || '');
       } else {
         setLiveNotice(
-          data.notice ||
-            'Showing verified TERRAVOX bureau archive. Live Search grounding activates automatically with a Gemini API key.'
+          data.notice || 'Live wire unavailable right now — showing curated bureau archive.'
         );
       }
     } catch {
-      setLiveNotice('Network unavailable — displaying curated bureau archive.');
+      // Silent on first load so static hosting (no /api) shows no error box.
+      if (!silent) {
+        setLiveNotice('Network unavailable — displaying curated bureau archive.');
+      }
     } finally {
       setLoadingLive(false);
     }
   };
+
+  useEffect(() => {
+    void handleRefreshLiveWire(true);
+    // Load the live wire once on arrival; the button refreshes it after that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <main>
@@ -238,12 +247,12 @@ export const HomePage: React.FC<HomePageProps> = ({
 
           <button
             type="button"
-            onClick={handleRefreshLiveWire}
+            onClick={() => void handleRefreshLiveWire()}
             disabled={loadingLive}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded border border-[#0B1220]/15 dark:border-[#F7F5F0]/15 bg-[#FFFFFF] dark:bg-[#111A2E] text-xs font-medium text-[#0B1220] dark:text-[#F7F5F0] hover:border-[#14B8A6] transition-colors cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#14B8A6] ${loadingLive ? 'animate-spin' : ''}`} />
-            <span>{loadingLive ? 'Checking Live Wire...' : 'Check Live Grounded Wire'}</span>
+            <span>{loadingLive ? 'Checking Live Wire...' : 'Refresh Live Wire'}</span>
           </button>
         </div>
 
@@ -251,7 +260,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="mb-8 rounded-lg border border-[#14B8A6]/35 bg-[#FFFFFF] dark:bg-[#111A2E] p-5">
             <div className="flex items-center justify-between gap-3 mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-[#14B8A6]">
-                {liveHeadlines.length > 0 ? 'Live Google Search Grounded Headlines' : 'Bureau Wire Status'}
+                {liveHeadlines.length > 0 ? 'Live Headlines' : 'Bureau Wire Status'}
               </span>
               <button
                 type="button"
@@ -276,6 +285,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                   >
                     <div className="text-[11px] text-[#FF4B2B] font-semibold mb-1">
                       {item.category} · {item.region}
+                      {item.publishedAt
+                        ? ` · ${new Date(item.publishedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
+                        : ''}
                     </div>
                     <h3 className="font-editorial text-sm font-semibold text-[#0B1220] dark:text-[#F7F5F0]">
                       {item.title}
