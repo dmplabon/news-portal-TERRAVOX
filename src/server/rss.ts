@@ -11,6 +11,7 @@ export interface RssHeadline {
   sourceTitle: string;
   sourceUrl: string;
   publishedAt?: string;
+  imageUrl?: string;
 }
 
 interface Feed {
@@ -79,6 +80,22 @@ function tagValue(itemXml: string, tag: string): string {
   return match ? cleanText(match[1]) : '';
 }
 
+function imageFromItem(itemXml: string): string | undefined {
+  const tags = itemXml.match(/<media:(?:thumbnail|content)\b[^>]*>|<enclosure\b[^>]*>/gi) ?? [];
+  let best: { width: number; url: string } | undefined;
+  for (const tag of tags) {
+    const url = tag.match(/url="([^"]+)"/i)?.[1];
+    if (!url) continue;
+    const clean = decodeEntities(url);
+    if (!/^https:\/\//.test(clean)) continue;
+    const width = Number(tag.match(/width="(\d+)"/i)?.[1] ?? 0);
+    if (!best || width > best.width) best = { width, url: clean };
+  }
+  if (!best) return undefined;
+  // BBC thumbnails are 240px; the same image is served larger by ichef.
+  return best.url.replace('ichef.bbci.co.uk/ace/standard/240/', 'ichef.bbci.co.uk/ace/standard/976/');
+}
+
 function parseFeed(xml: string, feed: Feed, category: string): RssHeadline[] {
   const items = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) ?? [];
   const headlines: RssHeadline[] = [];
@@ -99,6 +116,7 @@ function parseFeed(xml: string, feed: Feed, category: string): RssHeadline[] {
       ...(published && !Number.isNaN(published.getTime())
         ? { publishedAt: published.toISOString() }
         : {}),
+      ...(imageFromItem(item) ? { imageUrl: imageFromItem(item) } : {}),
     });
   }
   return headlines;

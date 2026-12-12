@@ -33,6 +33,7 @@ export interface GroundedHeadline {
   sourceTitle?: string;
   sourceUrl?: string;
   publishedAt?: string;
+  imageUrl?: string;
 }
 
 function createGeminiClient(): GoogleGenAI | null {
