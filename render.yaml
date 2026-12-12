@@ -9,7 +9,10 @@ services:
     region: singapore
     # --include=dev: the Vite/Tailwind/TypeScript build needs devDependencies,
     # which a plain install skips when NODE_ENV=production.
-    buildCommand: npm install --include=dev && npm run build
+    # --legacy-peer-deps + react-is: vite 8 peer wants esbuild ^0.27||^0.28
+    # (project pins ^0.25.0) and recharts needs react-is; without these the
+    # Render build fails with npm ERESOLVE / unresolved react-is.
+    buildCommand: npm install --include=dev --legacy-peer-deps react-is && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
