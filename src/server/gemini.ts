@@ -230,8 +230,8 @@ type LiveNewsResult = {
 
 // Free RSS wire: real live headlines with no API key. Used whenever Gemini
 // is not configured or unavailable; archive only if every feed fails too.
-async function rssResult(category: string): Promise<LiveNewsResult> {
-  const headlines = await fetchRssHeadlines(category);
+async function rssResult(category: string, limit?: number): Promise<LiveNewsResult> {
+  const headlines = await fetchRssHeadlines(category, limit);
   if (headlines.length > 0) {
     const publishers = [...new Set(headlines.map((h) => h.sourceTitle))];
     return {
@@ -249,10 +249,10 @@ async function rssResult(category: string): Promise<LiveNewsResult> {
   };
 }
 
-export async function fetchGroundedHeadlines(category = 'World'): Promise<LiveNewsResult> {
+export async function fetchGroundedHeadlines(category = 'World', limit?: number): Promise<LiveNewsResult> {
   const ai = createGeminiClient();
   if (!ai) {
-    return rssResult(category);
+    return rssResult(category, limit);
   }
 
   try {
@@ -288,7 +288,7 @@ export async function fetchGroundedHeadlines(category = 'World'): Promise<LiveNe
       .slice(0, 6);
 
     if (parsed.length === 0) {
-      return rssResult(category);
+      return rssResult(category, limit);
     }
     return {
       source: 'gemini-search',
@@ -300,6 +300,6 @@ export async function fetchGroundedHeadlines(category = 'World'): Promise<LiveNe
       sources,
     };
   } catch {
-    return rssResult(category);
+    return rssResult(category, limit);
   }
 }

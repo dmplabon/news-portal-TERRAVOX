@@ -52,7 +52,8 @@ const CATEGORY_FEEDS: Record<string, Feed[]> = {
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8000;
-const MAX_HEADLINES = 8;
+const DEFAULT_HEADLINES = 8;
+const MAX_HEADLINES = 20;
 
 const cache = new Map<string, { at: number; headlines: RssHeadline[] }>();
 
@@ -143,9 +144,10 @@ async function fetchFeed(feed: Feed, category: string): Promise<RssHeadline[]> {
   }
 }
 
-export async function fetchRssHeadlines(category = 'World'): Promise<RssHeadline[]> {
+export async function fetchRssHeadlines(category = 'World', limit = DEFAULT_HEADLINES): Promise<RssHeadline[]> {
+  const wanted = Math.min(MAX_HEADLINES, Math.max(1, Math.floor(limit) || DEFAULT_HEADLINES));
   const key = CATEGORY_FEEDS[category] ? category : 'World';
-  const cached = cache.get(key);
+  const cached = cache.get(`${key}:${wanted}`);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
     return cached.headlines;
   }
@@ -171,11 +173,11 @@ export async function fetchRssHeadlines(category = 'World'): Promise<RssHeadline
   // Take the interleaved top slice first (keeps every publisher represented),
   // then order just those newest-first for display.
   const headlines = merged
-    .slice(0, MAX_HEADLINES)
+    .slice(0, wanted)
     .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''));
 
   if (headlines.length > 0) {
-    cache.set(key, { at: Date.now(), headlines });
+    cache.set(`${key}:${wanted}`, { at: Date.now(), headlines });
   }
   return headlines;
 }
