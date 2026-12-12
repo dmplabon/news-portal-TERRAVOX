@@ -1,0 +1,22 @@
+# Render Blueprint for TERRAVOX (Express + Vite SPA).
+# Deploy: Render Dashboard -> New -> Blueprint -> connect this GitHub repo.
+# Then set GEMINI_API_KEY in the Render dashboard (never commit a real key).
+services:
+  - type: web
+    name: terravox
+    runtime: node
+    plan: free
+    region: singapore
+    # --include=dev: the Vite/Tailwind/TypeScript build needs devDependencies,
+    # which a plain install skips when NODE_ENV=production.
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Render provides PORT automatically; server.ts reads process.env.PORT.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
