@@ -26,7 +26,8 @@ async function startServer() {
 
   app.get('/api/news/live', async (req, res) => {
     const category = typeof req.query.category === 'string' ? req.query.category : 'World';
-    const result = await fetchGroundedHeadlines(category);
+    const limit = Number(req.query.limit) || undefined;
+    const result = await fetchGroundedHeadlines(category, limit);
     res.json(result);
   });
 
