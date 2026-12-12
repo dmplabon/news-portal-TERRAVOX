@@ -1,0 +1,8 @@
+{
+  "name": "TERRAVOX",
+  "description": "The World, Clearly. International news, global markets, investigative reporting, and AI-assisted editorial analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

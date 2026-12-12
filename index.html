@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TERRAVOX — The World, Clearly.</title>
+    <meta
+      name="description"
+      content="TERRAVOX is an independent international news portal delivering verified global reporting, financial markets intelligence, climate science, and long-form analysis."
+    />
+    <meta property="og:title" content="TERRAVOX — The World, Clearly." />
+    <meta
+      property="og:description"
+      content="Independent international news, live global markets, investigative journalism, and clear analysis across six continents."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B1220'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23F7F5F0' stroke-width='1.5'/%3E%3Cellipse cx='16' cy='16' rx='4.8' ry='10' fill='none' stroke='%23FF4B2B' stroke-width='1.5'/%3E%3Cline x1='6' y1='16' x2='26' y2='16' stroke='%2314B8A6' stroke-width='1.2'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+Bengali:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('terravox_theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F7F5F0] text-[#0B1220] dark:bg-[#0B1220] dark:text-[#F7F5F0] antialiased selection:bg-[#FF4B2B]/20 selection:text-[#FF4B2B]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
