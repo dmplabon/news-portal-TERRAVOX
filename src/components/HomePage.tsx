@@ -40,6 +40,7 @@ interface LiveHeadlineItem {
   sourceTitle?: string;
   sourceUrl?: string;
   publishedAt?: string;
+  imageUrl?: string;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -101,6 +102,14 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
   };
 
+  // Live hero: newest headline that carries its own image (never pair a
+  // live headline with another story's picture). Archive hero is the
+  // fallback until the wire loads or if no imaged headline is available.
+  const liveLead = liveHeadlines.find((h) => h.imageUrl && h.sourceUrl);
+  const liveSecondary = liveLead
+    ? liveHeadlines.filter((h) => h !== liveLead).slice(0, 4)
+    : [];
+
   useEffect(() => {
     void handleRefreshLiveWire(true);
     // Load the live wire once on arrival; the button refreshes it after that.
@@ -115,7 +124,65 @@ export const HomePage: React.FC<HomePageProps> = ({
         className="max-w-[1380px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-12 border-b border-[#0B1220]/10 dark:border-[#F7F5F0]/10"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          {/* Lead Story */}
+          {/* Lead Story: live wire when available, archive otherwise */}
+          {liveLead ? (
+            <article className="lg:col-span-8 group relative rounded-lg overflow-hidden bg-[#0B1220] min-h-[420px] sm:min-h-[520px] flex flex-col justify-end">
+              <div className="absolute inset-0">
+                <img
+                  src={liveLead.imageUrl}
+                  alt=""
+                  className="w-full h-full object-cover"
+                  loading="eager"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0B1220] via-[#0B1220]/55 to-transparent" />
+              </div>
+              <div className="relative z-10 p-6 sm:p-9 text-[#F7F5F0] max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium mb-3">
+                  <span className="uppercase tracking-[0.16em] text-[#FF4B2B] font-bold">
+                    Live · {liveLead.category}
+                  </span>
+                  <span aria-hidden="true" className="text-white/40">·</span>
+                  <span className="text-[#14B8A6]">{liveLead.sourceTitle}</span>
+                  {liveLead.publishedAt && (
+                    <>
+                      <span aria-hidden="true" className="text-white/40">·</span>
+                      <span className="text-white/85">
+                        {new Date(liveLead.publishedAt).toLocaleString([], {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <a
+                  href={liveLead.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block focus-visible:outline-2 focus-visible:outline-[#FF4B2B]"
+                >
+                  <h1 className="font-editorial text-2xl sm:text-4xl lg:text-[42px] font-bold leading-[1.12] tracking-tight text-white group-hover:text-[#F7F5F0]/90 transition-colors">
+                    {liveLead.title}
+                  </h1>
+                </a>
+                <p className="mt-3 text-sm sm:text-base text-[#E2E8F0] leading-relaxed line-clamp-2 max-w-2xl">
+                  {liveLead.summary}
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-white/15 text-xs text-[#CBD5E1]">
+                  <span className="font-semibold text-white">Source: {liveLead.sourceTitle}</span>
+                  <a
+                    href={liveLead.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 font-semibold text-white hover:text-[#FF4B2B] transition-colors"
+                  >
+                    <span>Read at source</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            </article>
+          ) : (
           <article className="lg:col-span-8 group relative rounded-lg overflow-hidden bg-[#0B1220] min-h-[420px] sm:min-h-[520px] flex flex-col justify-end">
             <div className="absolute inset-0">
               <EditorialMedia
@@ -178,10 +245,44 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
             </div>
           </article>
+          )}
 
           {/* Secondary Stack (4 Stories) */}
           <div className="lg:col-span-4 flex flex-col justify-between divide-y divide-[#0B1220]/10 dark:divide-[#F7F5F0]/10 border-t lg:border-t-0 lg:border-l border-[#0B1220]/10 dark:border-[#F7F5F0]/10 lg:pl-7">
-            {secondaryHero.map((story) => {
+            {liveSecondary.length >= 2
+              ? liveSecondary.map((item, idx) => (
+                  <article key={idx} className="py-4 first:pt-0 last:pb-0 group">
+                    <div className="flex items-center gap-2 text-xs mb-1.5">
+                      <span className="font-semibold text-[#FF4B2B] uppercase tracking-wider text-[11px]">
+                        Live · {item.category}
+                      </span>
+                      <span aria-hidden="true" className="text-[#64748B]">·</span>
+                      <span className="text-[#64748B] dark:text-[#94A3B8]">{item.sourceTitle}</span>
+                      {item.publishedAt && (
+                        <span className="text-[#64748B] dark:text-[#94A3B8]">
+                          {new Date(item.publishedAt).toLocaleTimeString([], {
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    <a
+                      href={item.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block w-full"
+                    >
+                      <h2 className="font-editorial text-lg font-semibold leading-snug text-[#0B1220] dark:text-[#F7F5F0] group-hover:text-[#FF4B2B] transition-colors">
+                        {item.title}
+                      </h2>
+                    </a>
+                    <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-1.5 line-clamp-2 leading-relaxed">
+                      {item.summary}
+                    </p>
+                  </article>
+                ))
+              : secondaryHero.map((story) => {
               const isSaved = savedIds.includes(story.id);
               return (
                 <article key={story.id} className="py-4 first:pt-0 last:pb-0 group">
